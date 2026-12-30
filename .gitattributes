@@ -1,6 +1,0 @@
-# Flutter가 생성한 플랫폼 실행 코드는 GitHub 언어 통계에서 제외한다.
-app/android/** linguist-generated
-app/ios/** linguist-generated
-app/linux/** linguist-generated
-app/macos/** linguist-generated
-app/windows/** linguist-generated
