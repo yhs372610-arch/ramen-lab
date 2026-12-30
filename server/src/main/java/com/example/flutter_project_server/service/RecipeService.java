@@ -68,7 +68,10 @@ public class RecipeService {
 
     @Transactional
     public void changeLike(Long id, String username, boolean liked) {
-        findById(id);
+        // 좋아요 행을 추가하면 외래키 때문에 레시피 행에 공유 잠금이 걸린다. 이후 합계를 바꾸려는
+        // 요청끼리 서로를 기다려 교착 상태가 되므로, 처음부터 쓰기 잠금을 얻어 순서대로 처리한다.
+        recipeRepository.findForUpdate(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         Long memberId = memberService.findProfile(username).getId();
         // 실제로 행이 추가되거나 삭제될 때만 개수를 변경한다.
         if (liked) {
