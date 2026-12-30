@@ -1,6 +1,6 @@
 # 면연구소 (Ramen Lab)
 
-라면 레시피를 사진과 함께 공유하는 웹 앱입니다. Flutter 화면, Spring Boot REST API, MySQL로 구성했고, **로그인한 회원의 권한과 동시 요청에서도 데이터가 어긋나지 않는 것**에 집중했습니다.
+라면 레시피를 사진과 함께 공유하는 웹 앱으로, 개인 프로젝트입니다. Flutter 화면, Spring Boot REST API, MySQL로 구성했고, **로그인한 회원의 권한과 동시 요청에서도 데이터가 어긋나지 않는 것**에 집중했습니다.
 
 ![Java](https://img.shields.io/badge/Java-21-437291) ![Spring Boot](https://img.shields.io/badge/Spring_Boot-4.2-6DB33F?logo=springboot&logoColor=white) ![MySQL](https://img.shields.io/badge/MySQL-4479A1?logo=mysql&logoColor=white) ![Flutter](https://img.shields.io/badge/Flutter-Web-02569B?logo=flutter&logoColor=white)
 
