@@ -12,11 +12,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
-
-@CrossOrigin(origins = {
-        "http://localhost:5173",
-        "http://127.0.0.1:5173"
-})
+import java.security.Principal;
 
 @RestController
 @RequestMapping("/api/recipes")
@@ -27,25 +23,25 @@ public class RecipeController {
 
     // 전체 조회
     @GetMapping
-    public List<Recipe> findAll() {
+    public List<Recipe> findAll(Principal principal, @RequestParam(name = "q", defaultValue = "") String query) {
 
-        return recipeService.findAll();
+        return recipeService.findAll(principal == null ? null : principal.getName(), query);
     }
 
     // 상세 조회
     @GetMapping("/{id}")
-    public Recipe findById(@PathVariable("id") Long id) {
+    public Recipe findById(@PathVariable("id") Long id, Principal principal) {
 
-        return recipeService.findById(id);
+        return recipeService.detail(id, principal == null ? null : principal.getName());
     }
 
     // 등록
     @PostMapping
     public ResponseEntity<Recipe> create(
-            @RequestBody RecipeRequest request
+            @RequestBody RecipeRequest request, Principal principal
     ) {
 
-        Recipe recipe = recipeService.create(request);
+        Recipe recipe = recipeService.create(request, principal.getName());
 
         return ResponseEntity
                 .status(HttpStatus.CREATED)
@@ -56,20 +52,32 @@ public class RecipeController {
     @PutMapping("/{id}")
     public Recipe update(
             @PathVariable("id") Long id,
-            @RequestBody RecipeRequest request
+            @RequestBody RecipeRequest request, Principal principal
     ) {
 
-        return recipeService.update(id, request);
+        return recipeService.update(id, request, principal.getName());
     }
 
     // 삭제
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> delete(
-            @PathVariable("id") Long id
+            @PathVariable("id") Long id, Principal principal
     ) {
 
-        recipeService.delete(id);
+        recipeService.delete(id, principal.getName());
 
+        return ResponseEntity.noContent().build();
+    }
+
+    @PutMapping("/{id}/like")
+    public ResponseEntity<Void> like(@PathVariable("id") Long id, Principal principal) {
+        recipeService.changeLike(id, principal.getName(), true);
+        return ResponseEntity.noContent().build();
+    }
+
+    @DeleteMapping("/{id}/like")
+    public ResponseEntity<Void> unlike(@PathVariable("id") Long id, Principal principal) {
+        recipeService.changeLike(id, principal.getName(), false);
         return ResponseEntity.noContent().build();
     }
 }

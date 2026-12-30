@@ -1,11 +1,11 @@
 {
-    "name": "flutter_project",
-    "short_name": "flutter_project",
+    "name": "면연구소",
+    "short_name": "면연구소",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",
     "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "description": "라면 레시피를 사진과 함께 공유하는 웹 앱",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [
