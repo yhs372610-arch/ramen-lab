@@ -114,7 +114,7 @@ erDiagram
 
 ## 실행
 
-필요한 도구: JDK 21, MySQL, Flutter(Dart 3.14.2 이상). Windows에서는 Flutter 플러그인 때문에 개발자 모드를 켜야 할 수 있습니다.
+필요한 도구: JDK 21, MySQL, Flutter(Dart 3.14.2 이상).
 
 1. MySQL에서 데이터베이스를 만듭니다.
 
