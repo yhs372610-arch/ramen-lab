@@ -6,11 +6,19 @@
 
 ![레시피 목록](docs/images/list.png)
 
-| 목록 | 검색 | 상세 | 등록 |
-| --- | --- | --- | --- |
-| ![모바일 폭 목록](docs/images/mobile-list.png) | ![모바일 폭 검색](docs/images/mobile-search.png) | ![모바일 폭 상세](docs/images/mobile-detail.png) | ![모바일 폭 등록](docs/images/mobile-form.png) |
+## 주요 기능
 
-웹 앱을 모바일 폭에서 실행한 화면입니다. `AI 예시`가 표시된 음식 사진은 AI로 만든 시연용 이미지입니다.
+| 검색 | 사진과 함께 등록 | 상세 |
+| --- | --- | --- |
+| <img src="docs/images/mobile-search.png" width="240" alt="김치로 검색한 결과"> | <img src="docs/images/mobile-photo.png" width="240" alt="사진 미리보기가 있는 등록 화면"> | <img src="docs/images/mobile-detail.png" width="240" alt="재료와 조리 순서가 나뉜 상세 화면"> |
+| 제목이나 작성자로 서버에서 검색 | 등록 전 미리보기, JPG·PNG 5MB 제한 | 재료와 조리 순서를 나눠 표시 |
+
+| 내 글만 수정·삭제 | 댓글: 회원 A로 로그인 | 댓글: 회원 B로 로그인 |
+| --- | --- | --- |
+| <img src="docs/images/mobile-owner-menu.png" width="240" alt="작성자에게만 보이는 수정·삭제 메뉴"> | <img src="docs/images/mobile-comments-a.png" width="240" alt="회원 A의 댓글에만 수정·삭제 버튼 표시"> | <img src="docs/images/mobile-comments-b.png" width="240" alt="회원 B의 댓글에만 수정·삭제 버튼 표시"> |
+| 메뉴는 작성자에게만 표시 | 같은 글이지만 A의 댓글에만 수정·삭제 버튼 표시 | B의 댓글에만 버튼이 있고, 좋아요도 회원별로 표시 |
+
+버튼을 숨기는 데 그치지 않고, 서버에서도 작성자를 확인해 다른 회원의 수정·삭제 요청을 403으로 거절합니다. 웹 앱을 모바일 폭에서 실행한 화면이며, 음식 사진은 시연용 AI 이미지입니다.
 
 ## 핵심 구현
 
