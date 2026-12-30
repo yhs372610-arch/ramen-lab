@@ -16,6 +16,7 @@ class MyeonApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return const MaterialApp(
+      title: '면연구소',
       debugShowCheckedModeBanner: false,
       home: AuthGate(),
     );
