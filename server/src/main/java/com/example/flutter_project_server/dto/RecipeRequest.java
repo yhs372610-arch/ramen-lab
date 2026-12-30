@@ -10,7 +10,7 @@ import lombok.NoArgsConstructor;
 public class RecipeRequest {
 
     private String title;
-    private String author;
+
     private String description;
     private Integer cookingTime;
 

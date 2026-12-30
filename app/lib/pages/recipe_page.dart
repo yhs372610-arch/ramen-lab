@@ -1,124 +1,107 @@
 import 'package:flutter/material.dart';
-import 'package:dio/dio.dart';
 
+import '../models/member.dart';
 import '../models/recipe.dart';
 import '../models/recipe_request.dart';
+
 import '../services/recipe_service.dart';
+import '../services/auth_service.dart';
+
 import '../widgets/recipe_card.dart';
 import '../widgets/recipe_form_dialog.dart';
 
 import 'recipe_detail_page.dart';
 
 class RecipePage extends StatefulWidget {
-  const RecipePage({super.key});
+  final Member member;
+
+  final Future<void> Function() onLogout;
+
+  const RecipePage({super.key, required this.member, required this.onLogout});
 
   @override
   State<RecipePage> createState() => _RecipePageState();
 }
 
 class _RecipePageState extends State<RecipePage> {
-
-  // 1. API 통신 객체
   final RecipeService _recipeService = RecipeService();
 
-  // 2. 서버에서 가져올 레시피 데이터
   late Future<List<Recipe>> _recipesFuture;
 
+  final _searchController = TextEditingController();
   String _searchQuery = '';
 
   bool _isSaving = false;
 
-  // 로그인 구현 전까지 사용할 임시 좋아요 상태
-  final Set<int> _likedRecipeIds = {};
+  bool _isLoggingOut = false;
 
-  // 3. 앱이 시작될 때 데이터 조회
+  bool get _isBusy => _isSaving || _isLoggingOut;
+
+  // 처음 화면 실행
   @override
   void initState() {
     super.initState();
 
-    _recipesFuture = _recipeService.fetchRecipes();
+    _recipesFuture = _recipeService.fetchRecipes(query: _searchQuery);
   }
 
-  // 4. 목록 새로고침
+  // 메시지 출력
+  void _showMessage(String message) {
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  // 레시피 새로고침
   void _reloadRecipes() {
+    if (_isBusy) return;
+
     setState(() {
-      _recipesFuture = _recipeService.fetchRecipes();
+      _recipesFuture = _recipeService.fetchRecipes(query: _searchQuery);
     });
   }
 
-  // 5. 메시지 출력
-  void _showMessage(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-      ),
-    );
-  }
-
-  // 6. 오류 메시지 처리
-  String _errorMessage(Object error) {
-    if (error is DioException) {
-      final statusCode = error.response?.statusCode;
-
-      if (statusCode == 400) {
-        return '입력값을 확인해 주세요.';
-      }
-
-      if (statusCode == 404) {
-        return '레시피가 존재하지 않습니다.';
-      }
-
-      if (statusCode == 500) {
-        return '서버에서 오류가 발생했습니다.';
-      }
-
-      if (statusCode != null) {
-        return '서버 요청 실패: HTTP $statusCode';
-      }
-
-      return '서버에 연결할 수 없습니다. 연결 상태를 확인하세요.';
-    }
-
-    return '데이터 처리 중 오류가 발생했습니다.';
-  }
-
-  // 7. 등록, 수정, 삭제 공통 처리
-  Future<void> _runMutation(
-    Future<void> Function() operation,
-    String successMessage, {
-    int? deletedId,
+  // 공통 데이터 변경 함수
+  Future<bool> _runMutation(
+    Future<void> Function() operation, {
+    String? successMessage,
   }) async {
-
-    if (_isSaving) return;
+    if (_isBusy) return false;
 
     setState(() {
       _isSaving = true;
     });
 
+    bool changed = false;
+
     try {
       await operation();
 
-      if (!mounted) return;
+      changed = true;
+
+      if (!mounted) return false;
+
+      final future = _recipeService.fetchRecipes(query: _searchQuery);
 
       setState(() {
-        if (deletedId != null) {
-          _likedRecipeIds.remove(deletedId);
-        }
-
-        // 변경된 서버 데이터 다시 조회
-        _recipesFuture = _recipeService.fetchRecipes();
+        _recipesFuture = future;
       });
 
-      _showMessage(successMessage);
+      await future;
 
-    } catch (error) {
+      if (!mounted) return false;
 
-      if (!mounted) return;
+      if (successMessage != null) {
+        _showMessage(successMessage);
+      }
+      return true;
+    } catch (e) {
+      if (!mounted) return false;
 
-      _showMessage(_errorMessage(error));
-
+      _showMessage(
+        changed ? '변경은 완료됐지만 목록을 불러오지 못했습니다.' : AuthService.errorMessage(e),
+      );
+      return false;
     } finally {
-
       if (mounted) {
         setState(() {
           _isSaving = false;
@@ -127,77 +110,93 @@ class _RecipePageState extends State<RecipePage> {
     }
   }
 
-  // 8. 등록 및 수정 Dialog
-  Future<void> _showRecipeDialog({
-    Recipe? recipe,
-  }) async {
-
-    if (_isSaving) return;
+  // 레시피 등록 및 수정
+  Future<void> _showRecipeForm({Recipe? recipe}) async {
+    if (_isBusy) return;
 
     final request = await showDialog<RecipeRequest>(
       context: context,
 
-      builder: (dialogContext) {
-        return RecipeFormDialog(
-          recipe: recipe,
-        );
+      builder: (context) {
+        return RecipeFormDialog(recipe: recipe);
       },
     );
 
     if (!mounted || request == null) return;
 
-    if (recipe == null) {
-
-      // 등록
-      await _runMutation(
-        () => _recipeService.createRecipe(request),
-        '레시피가 등록되었습니다.',
-      );
-
-    } else {
-
-      // 수정
-      await _runMutation(
-        () => _recipeService.updateRecipe(
-          recipe.id,
-          request,
-        ),
-        '레시피가 수정되었습니다.',
-      );
+    bool savedAll = false;
+    final refreshed = await _runMutation(() async {
+      final saved = recipe == null
+          ? await _recipeService.createRecipe(request)
+          : await _recipeService.updateRecipe(recipe.id, request);
+      // 글이 이미 저장됐으므로 사진 실패 시 글 등록을 반복하지 않는다.
+      while (mounted) {
+        try {
+          await _recipeService.savePhoto(saved.id, request);
+          break;
+        } catch (error) {
+          if (!mounted) return;
+          final retry = await showDialog<bool>(
+            context: context,
+            builder: (context) => AlertDialog(
+              title: const Text('레시피는 저장됐습니다'),
+              content: Text(
+                '사진 변경을 확인하지 못했습니다. ${AuthService.errorMessage(error)}',
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(context, false),
+                  child: const Text('목록 확인'),
+                ),
+                FilledButton(
+                  onPressed: () => Navigator.pop(context, true),
+                  child: const Text('사진만 다시 시도'),
+                ),
+              ],
+            ),
+          );
+          if (retry != true) {
+            return;
+          }
+        }
+      }
+      savedAll = true;
+    });
+    if (mounted && refreshed && savedAll) {
+      _showMessage(recipe == null ? '레시피가 등록되었습니다.' : '레시피가 수정되었습니다.');
     }
   }
 
-  // 9. 삭제 Dialog
-  Future<void> _showDeleteDialog(Recipe recipe) async {
-
-    if (_isSaving) return;
+  // 레시피 삭제
+  Future<void> _deleteRecipe(Recipe recipe) async {
+    if (_isBusy) return;
 
     final confirmed = await showDialog<bool>(
       context: context,
 
-      builder: (dialogContext) {
+      builder: (context) {
         return AlertDialog(
           title: const Text('레시피 삭제'),
 
           content: Text(
-            '${recipe.title} 레시피를 삭제하시겠습니까?',
+            '${recipe.title}을 삭제하시겠습니까? 연결된 사진, 좋아요와 댓글도 함께 삭제됩니다.',
           ),
 
           actions: [
             TextButton(
               onPressed: () {
-                Navigator.pop(dialogContext, false);
+                Navigator.pop(context, false);
               },
 
               child: const Text('취소'),
             ),
 
-            ElevatedButton(
+            TextButton(
               onPressed: () {
-                Navigator.pop(dialogContext, true);
+                Navigator.pop(context, true);
               },
 
-              child: const Text('삭제'),
+              child: const Text('삭제', style: TextStyle(color: Colors.red)),
             ),
           ],
         );
@@ -206,225 +205,323 @@ class _RecipePageState extends State<RecipePage> {
 
     if (!mounted || confirmed != true) return;
 
-    await _runMutation(
-      () => _recipeService.deleteRecipe(recipe.id),
-      '레시피가 삭제되었습니다.',
-      deletedId: recipe.id,
-    );
+    await _runMutation(() async {
+      await _recipeService.deleteRecipe(recipe.id);
+    }, successMessage: '레시피가 삭제되었습니다.');
   }
 
-  // 10. 좋아요 (현재는 임시 상태)
-  void _toggleLike(Recipe recipe) {
-    setState(() {
-      if (_likedRecipeIds.contains(recipe.id)) {
-        _likedRecipeIds.remove(recipe.id);
+  // 좋아요 등록 및 취소
+  Future<void> _toggleLike(Recipe recipe) async {
+    await _runMutation(() async {
+      if (recipe.likedByMe) {
+        await _recipeService.unlikeRecipe(recipe.id);
       } else {
-        _likedRecipeIds.add(recipe.id);
+        await _recipeService.likeRecipe(recipe.id);
       }
     });
   }
 
-  // 11. 검색
-  List<Recipe> _filterRecipes(List<Recipe> recipes) {
-    final query = _searchQuery.trim().toLowerCase();
+  // 상세 페이지 이동
+  void _openDetail(Recipe recipe) {
+    Navigator.push(
+      context,
 
-    return recipes.where((recipe) {
-      return recipe.title.toLowerCase().contains(query) ||
-          recipe.author.toLowerCase().contains(query) ||
-          recipe.description.toLowerCase().contains(query);
-    }).toList();
+      MaterialPageRoute(
+        builder: (context) =>
+            RecipeDetailPage(recipe: recipe, memberId: widget.member.id),
+      ),
+    );
   }
 
-  // 12. 목록 화면 구성
-  Widget _buildRecipeList(
-    AsyncSnapshot<List<Recipe>> snapshot,
-  ) {
+  // 로그아웃
+  Future<void> _handleLogout() async {
+    if (_isBusy) return;
 
-    // 로딩 중
-    if (snapshot.connectionState ==
-        ConnectionState.waiting) {
+    setState(() {
+      _isLoggingOut = true;
+    });
 
-      return const Center(
-        child: CircularProgressIndicator(),
-      );
+    try {
+      await widget.onLogout();
+    } catch (e) {
+      if (!mounted) return;
+
+      _showMessage(AuthService.errorMessage(e));
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isLoggingOut = false;
+        });
+      }
     }
-
-    // 서버 요청 실패
-    if (snapshot.hasError) {
-      return Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-
-          children: [
-            Padding(
-              padding: const EdgeInsets.all(16),
-
-              child: Text(
-                _errorMessage(snapshot.error!),
-                textAlign: TextAlign.center,
-              ),
-            ),
-
-            ElevatedButton(
-              onPressed: _reloadRecipes,
-              child: const Text('다시 시도'),
-            ),
-          ],
-        ),
-      );
-    }
-
-    // 정상적으로 데이터를 받아온 경우
-    final recipes = snapshot.data ?? [];
-
-    final filteredRecipes = _filterRecipes(recipes);
-
-    return Column(
-      children: [
-        Text(
-          '검색 결과: ${filteredRecipes.length}개',
-        ),
-
-        Expanded(
-          child: filteredRecipes.isEmpty
-
-              ? Center(
-                  child: Text(
-                    recipes.isEmpty
-                        ? '등록된 레시피가 없습니다.'
-                        : '검색 결과가 없습니다.',
-                  ),
-                )
-
-              : ListView.builder(
-                  itemCount: filteredRecipes.length,
-
-                  itemBuilder: (context, index) {
-                    final recipe = filteredRecipes[index];
-
-                    final isLiked =
-                        _likedRecipeIds.contains(recipe.id);
-
-                    final likeCount =
-                        recipe.likes + (isLiked ? 1 : 0);
-
-                    return RecipeCard(
-                      recipe: recipe,
-                      isLiked: isLiked,
-                      likeCount: likeCount,
-
-                      onTap: () {
-                        Navigator.push(
-                          context,
-
-                          MaterialPageRoute(
-                            builder: (context) =>
-                                RecipeDetailPage(
-                              recipe: recipe,
-                              likeCount: likeCount,
-                            ),
-                          ),
-                        );
-                      },
-
-                      onLike: () {
-                        _toggleLike(recipe);
-                      },
-
-                      onEdit: () {
-                        _showRecipeDialog(recipe: recipe);
-                      },
-
-                      onDelete: () {
-                        _showDeleteDialog(recipe);
-                      },
-                    );
-                  },
-                ),
-        ),
-      ],
-    );
   }
 
   @override
   void dispose() {
+    _searchController.dispose();
     _recipeService.dispose();
+
     super.dispose();
   }
 
-  // 13. 전체 화면 구성
+  void _search(String value) {
+    setState(() {
+      _searchQuery = value.trim();
+      _recipesFuture = _recipeService.fetchRecipes(query: _searchQuery);
+    });
+  }
+
+  Widget _card(Recipe recipe) {
+    final isOwner = recipe.memberId == widget.member.id;
+    return RecipeCard(
+      recipe: recipe,
+      isLiked: recipe.likedByMe,
+      likeCount: recipe.likes,
+      onTap: () => _openDetail(recipe),
+      onLike: () => _toggleLike(recipe),
+      onEdit: isOwner && !_isBusy
+          ? () => _showRecipeForm(recipe: recipe)
+          : null,
+      onDelete: isOwner && !_isBusy ? () => _deleteRecipe(recipe) : null,
+    );
+  }
+
+  Widget _list(BuildContext context, AsyncSnapshot<List<Recipe>> snapshot) {
+    if (snapshot.connectionState == ConnectionState.waiting) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    if (snapshot.hasError) {
+      return Center(
+        child: TextButton.icon(
+          onPressed: _isBusy ? null : _reloadRecipes,
+          icon: const Icon(Icons.refresh),
+          label: const Text('목록을 불러오지 못했습니다. 다시 시도'),
+        ),
+      );
+    }
+    final recipes = snapshot.data ?? [];
+    // 한 줄에 들어갈 카드 수만 바꾸고 같은 카드와 버튼을 사용한다.
+    final width = MediaQuery.sizeOf(context).width;
+    final columns = width >= 1080
+        ? 3
+        : width >= 720
+        ? 2
+        : 1;
+    final rows = (recipes.length + columns - 1) ~/ columns;
+    return ListView.builder(
+      padding: const EdgeInsets.only(bottom: 96),
+      itemCount: 1 + rows,
+      itemBuilder: (context, row) {
+        if (row == 0) {
+          return Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(top: 22, bottom: 14),
+                child: Row(
+                  children: [
+                    Text(
+                      _searchQuery.isEmpty ? '레시피 둘러보기' : '검색 결과',
+                      style: const TextStyle(
+                        fontSize: 19,
+                        fontWeight: FontWeight.bold,
+                        color: _ink,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      '${recipes.length}개',
+                      style: const TextStyle(
+                        color: _orange,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (recipes.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 36),
+                  child: Text(
+                    _searchQuery.isEmpty
+                        ? '첫 레시피를 등록해 보세요.'
+                        : '일치하는 레시피가 없습니다.',
+                  ),
+                ),
+            ],
+          );
+        }
+        final first = (row - 1) * columns;
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 16),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (int i = 0; i < columns; i++) ...[
+                if (i > 0) const SizedBox(width: 16),
+                Expanded(
+                  child: first + i < recipes.length
+                      ? _card(recipes[first + i])
+                      : const SizedBox.shrink(),
+                ),
+              ],
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  static const _ink = Color(0xFF30251F);
+  static const _orange = Color(0xFFC2410C);
+
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: const Color(0xFFFAF5EF),
-
-      appBar: AppBar(
-        title: const Text('라면연구소'),
-        backgroundColor: Colors.amber,
-        centerTitle: true,
-
-        actions: [
-          IconButton(
-            onPressed: _isSaving ? null : _reloadRecipes,
-            icon: const Icon(Icons.refresh),
-          ),
-        ],
+    final compact =
+        MediaQuery.sizeOf(context).height -
+            MediaQuery.viewInsetsOf(context).bottom <
+        520;
+    // 테마 범위를 메인 화면 안으로 한정한다.
+    return Theme(
+      data: Theme.of(context).copyWith(
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: _orange,
+          primary: _orange,
+          surface: Colors.white,
+          onSurface: _ink,
+        ),
       ),
-
-      body: Column(
-        children: [
-
-          // 등록, 수정, 삭제 처리 중 표시
-          if (_isSaving)
-            const LinearProgressIndicator(),
-
-          // 검색창
-          Padding(
-            padding: const EdgeInsets.all(16),
-
-            child: TextField(
-              onChanged: (value) {
-                setState(() {
-                  _searchQuery = value;
-                });
-              },
-
-              decoration: InputDecoration(
-                hintText: '레시피 검색',
-                prefixIcon: const Icon(Icons.search),
-
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
+      child: Scaffold(
+        backgroundColor: const Color(0xFFFFF8F0),
+        body: SafeArea(
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 1200),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 18),
+                child: Column(
+                  children: [
+                    if (MediaQuery.viewInsetsOf(context).bottom == 0 ||
+                        !compact) ...[
+                      const SizedBox(height: 10),
+                      Row(
+                        children: [
+                          const Icon(
+                            Icons.ramen_dining_rounded,
+                            color: Color(0xFFF26616),
+                            size: 32,
+                          ),
+                          const SizedBox(width: 7),
+                          const Expanded(
+                            child: Text(
+                              '면연구소',
+                              style: TextStyle(
+                                fontSize: 23,
+                                fontWeight: FontWeight.w900,
+                                letterSpacing: -1,
+                                color: _ink,
+                              ),
+                            ),
+                          ),
+                          IconButton(
+                            tooltip: '새로고침',
+                            onPressed: _isBusy ? null : _reloadRecipes,
+                            icon: const Icon(
+                              Icons.refresh_rounded,
+                              color: _ink,
+                            ),
+                          ),
+                          IconButton(
+                            tooltip: '로그아웃',
+                            onPressed: _isBusy ? null : _handleLogout,
+                            icon: const Icon(Icons.logout_rounded, color: _ink),
+                          ),
+                        ],
+                      ),
+                    ],
+                    if (!compact) ...[
+                      const SizedBox(height: 12),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          '${widget.member.nickname}님, 오늘은 어떤 라면을 만들까요?',
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w600,
+                            color: _ink,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                    ] else
+                      const SizedBox(height: 8),
+                    TextField(
+                      controller: _searchController,
+                      onChanged: _search,
+                      textInputAction: TextInputAction.search,
+                      decoration: InputDecoration(
+                        hintText: '레시피 또는 작성자 검색',
+                        hintStyle: const TextStyle(
+                          color: Color(0xFF82756A),
+                          fontSize: 15,
+                        ),
+                        prefixIcon: const Icon(
+                          Icons.search_rounded,
+                          color: _orange,
+                        ),
+                        suffixIcon: _searchController.text.isEmpty
+                            ? null
+                            : IconButton(
+                                tooltip: '검색어 지우기',
+                                icon: const Icon(Icons.close),
+                                onPressed: () {
+                                  _searchController.clear();
+                                  _search('');
+                                },
+                              ),
+                        filled: true,
+                        fillColor: Colors.white,
+                        contentPadding: const EdgeInsets.symmetric(
+                          vertical: 14,
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(16),
+                          borderSide: const BorderSide(
+                            color: Color(0xFFEADDD1),
+                          ),
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(16),
+                          borderSide: const BorderSide(color: _orange),
+                        ),
+                      ),
+                    ),
+                    if (_isBusy) const LinearProgressIndicator(),
+                    Expanded(
+                      child: FutureBuilder<List<Recipe>>(
+                        future: _recipesFuture,
+                        builder: _list,
+                      ),
+                    ),
+                  ],
                 ),
-
-                filled: true,
-                fillColor: Colors.white,
               ),
             ),
           ),
-
-          // 서버에서 받아온 데이터 출력
-          Expanded(
-            child: FutureBuilder<List<Recipe>>(
-              future: _recipesFuture,
-
-              builder: (context, snapshot) {
-                return _buildRecipeList(snapshot);
-              },
-            ),
+        ),
+        floatingActionButton: FloatingActionButton.extended(
+          onPressed: _isBusy ? null : () => _showRecipeForm(),
+          backgroundColor: _orange,
+          foregroundColor: Colors.white,
+          elevation: 2,
+          shape: const StadiumBorder(),
+          icon: const Icon(Icons.add),
+          label: const Text(
+            '레시피 등록',
+            style: TextStyle(fontWeight: FontWeight.bold),
           ),
-        ],
-      ),
-
-      floatingActionButton: FloatingActionButton(
-        onPressed: _isSaving
-            ? null
-            : () {
-                _showRecipeDialog();
-              },
-
-        backgroundColor: Colors.amber,
-        child: const Icon(Icons.add),
+        ),
       ),
     );
   }
