@@ -8,15 +8,42 @@
 
 ## 주요 기능
 
-| 검색 | 사진과 함께 등록 | 상세 |
-| --- | --- | --- |
-| <img src="docs/images/mobile-search.png" width="240" alt="김치로 검색한 결과"> | <img src="docs/images/mobile-photo.png" width="240" alt="사진 미리보기가 있는 등록 화면"> | <img src="docs/images/mobile-detail.png" width="240" alt="재료와 조리 순서가 나뉜 상세 화면"> |
-| 제목이나 작성자로 서버에서 검색 | 등록 전 미리보기, JPG·PNG 5MB 제한 | 재료와 조리 순서를 나눠 표시 |
-| **내 글만 수정·삭제** | **댓글: 회원 A로 로그인** | **댓글: 회원 B로 로그인** |
-| <img src="docs/images/mobile-owner-menu.png" width="240" alt="작성자에게만 보이는 수정·삭제 메뉴"> | <img src="docs/images/mobile-comments-a.png" width="240" alt="회원 A의 댓글에만 수정·삭제 버튼 표시"> | <img src="docs/images/mobile-comments-b.png" width="240" alt="회원 B의 댓글에만 수정·삭제 버튼 표시"> |
-| 글 메뉴는 작성자에게만 표시 | A의 댓글에만 수정 버튼 표시 | B의 댓글에만 수정 버튼 표시 |
+### 🔍 먹고 싶은 라면을 바로 찾을 수 있어요
 
-댓글 화면은 같은 글을 두 계정으로 본 모습입니다. 버튼을 숨기는 데 그치지 않고, 서버에서도 작성자를 확인해 다른 회원의 수정·삭제 요청을 403으로 거절합니다. 웹 앱을 모바일 폭에서 실행한 화면이며, 음식 사진은 시연용 AI 이미지입니다.
+제목이나 작성자 이름을 입력하면 서버에서 검색해 결과를 보여줍니다.
+
+<img src="docs/images/search.gif" width="720" alt="김치와 작성자 이름으로 레시피를 검색하는 화면">
+
+### 📸 사진과 함께 나만의 레시피를 등록해요
+
+사진을 미리 확인한 뒤 등록할 수 있습니다. 정해진 형식으로 적으면 재료와 조리 순서를 나눠 보여줍니다.
+
+<img src="docs/images/create.gif" width="720" alt="사진을 고르고 레시피를 등록한 뒤 상세 화면을 여는 과정">
+
+### 💬 좋아요와 댓글로 의견을 나눠요
+
+좋아요는 회원마다 한 번만 반영되고, 댓글은 상세 화면에서 바로 남길 수 있습니다.
+
+<img src="docs/images/comment.gif" width="720" alt="좋아요를 누르고 댓글을 작성하는 과정">
+
+### 🔒 내가 쓴 글과 댓글만 수정할 수 있어요
+
+같은 글을 두 회원으로 본 화면입니다. 각자 자기 댓글에만 수정·삭제 버튼이 보입니다. 버튼을 숨기는 데 그치지 않고, 서버도 다른 회원의 수정·삭제 요청을 403으로 거절합니다.
+
+| 회원 A로 로그인 | 회원 B로 로그인 |
+| --- | --- |
+| <img src="docs/images/mobile-comments-a.png" width="300" alt="회원 A의 댓글에만 수정·삭제 버튼 표시"> | <img src="docs/images/mobile-comments-b.png" width="300" alt="회원 B의 댓글에만 수정·삭제 버튼 표시"> |
+
+화면 속 음식 사진은 시연용 AI 이미지입니다.
+
+## 기술 스택
+
+| 영역 | 기술 |
+| --- | --- |
+| 화면 | Flutter Web, Dart, Dio |
+| 서버 | Java 21, Spring Boot 4.2, Spring Security, Spring Data JPA, Lombok |
+| 데이터베이스 | MySQL |
+| 테스트 | Flutter Test, Python 통합 테스트 |
 
 ## 핵심 구현
 
