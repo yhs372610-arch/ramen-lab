@@ -12,9 +12,7 @@
 | --- | --- | --- |
 | <img src="docs/images/mobile-search.png" width="240" alt="김치로 검색한 결과"> | <img src="docs/images/mobile-photo.png" width="240" alt="사진 미리보기가 있는 등록 화면"> | <img src="docs/images/mobile-detail.png" width="240" alt="재료와 조리 순서가 나뉜 상세 화면"> |
 | 제목이나 작성자로 서버에서 검색 | 등록 전 미리보기, JPG·PNG 5MB 제한 | 재료와 조리 순서를 나눠 표시 |
-
-| 내 글만 수정·삭제 | 댓글: 회원 A로 로그인 | 댓글: 회원 B로 로그인 |
-| --- | --- | --- |
+| **내 글만 수정·삭제** | **댓글: 회원 A로 로그인** | **댓글: 회원 B로 로그인** |
 | <img src="docs/images/mobile-owner-menu.png" width="240" alt="작성자에게만 보이는 수정·삭제 메뉴"> | <img src="docs/images/mobile-comments-a.png" width="240" alt="회원 A의 댓글에만 수정·삭제 버튼 표시"> | <img src="docs/images/mobile-comments-b.png" width="240" alt="회원 B의 댓글에만 수정·삭제 버튼 표시"> |
 | 글 메뉴는 작성자에게만 표시 | A의 댓글에만 수정 버튼 표시 | B의 댓글에만 수정 버튼 표시 |
 
